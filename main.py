@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -14,14 +16,14 @@ from cursor_sdk import Agent, AgentOptions, LocalAgentOptions, CursorAgentError
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-REPORT_PATH = PROJECT_ROOT / "workspace" / "agent_002" / "report.md"
-HISTORY_PATH = PROJECT_ROOT / "ReportHistory.md"
+WORKSPACE_PATH = PROJECT_ROOT / "workspace"
+HISTORY_PATH = WORKSPACE_PATH / "ReportHistory.md"
 
 def get_options(api_key: str) -> AgentOptions:
     return AgentOptions(
         api_key=api_key,
         model="grok-4.6",
-        local=LocalAgentOptions(cwd=str(PROJECT_ROOT)),
+        local=LocalAgentOptions(cwd=str(WORKSPACE_PATH)),
     )
 
 def main() -> None:
@@ -36,25 +38,28 @@ def main() -> None:
         print("MH_WEBHOOK_URL is not set in .env", file=sys.stderr)
         sys.exit(1)
 
-    out = REPORT_PATH
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("",encoding="utf-8")
-    #(
-    #     "# [stub] agent_002 baseline no-op 리포트\n\n"
-    #     "이 파일은 stub 이 남긴 더미입니다.\n\n"
-    #     "실제 구현은 `agents/agent_002/` 에서 Cursor Agent 로 요약을 작성하고 "
-    #     "WEBHOOK_URL 상수로 Discord(민형-웹후크-테스트)에 전송합니다.\n",
-    #     encoding="utf-8",
-    # )
+    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        suffix=".md",
+        dir=WORKSPACE_PATH,
+        delete=False,
+    ) as temporary_report:
+        out = Path(temporary_report.name)
+    atexit.register(out.unlink, missing_ok=True)
+
     print(f"[stub] agent_002: wrote placeholder {out}", file=sys.stderr)
 
     options = get_options(api_key)
+
     history = HISTORY_PATH
 
     if not history.is_file():
         history.write_text("", encoding="utf-8")
 
     history_content = history.read_text(encoding="utf-8").strip()
+
 
     prompt = f"""
     주제: git에서 사용하는 명령어를 하루에 한 개씩 학습
@@ -64,7 +69,7 @@ def main() -> None:
 
     # 만약 한번에 설명하기 힘든 명령어가 있다면 핵심이 되는 주제를 선택하고 해당 주제와 관련된 명령어들을 며칠에 나누어 설명할 것.
 
-    # {history_content}을 참고하여 기존에 학습하지 않은 내용을 학습할 것
+    # ReportHistory.md을 참고하여 기존에 학습하지 않은 내용을 학습할 것
       만약 기존에 단계를 나누어 학습중인 단계가 있다면 해당 단계를 이어서 학습할 것
       단계를 나누어 학습중인 내용이 끝났다면 다시 새로운 내용을 학습할 것
       첨부되어있는 URL은 무시 할 것
